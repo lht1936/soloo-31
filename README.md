@@ -124,13 +124,20 @@ whisper_model = whisper.load_model("base")
 ### 1. 首次启动慢？
 首次运行会自动下载Whisper模型文件（约1GB），请耐心等待。
 
-### 2. B站视频下载失败？
+### 2. ModuleNotFoundError: No module named 'pkg_resources'
+这是 Python 3.12 的兼容性问题，使用以下命令安装：
+```bash
+pip install --upgrade setuptools
+pip install --no-build-isolation openai-whisper==20231117
+```
+
+### 3. B站视频下载失败？
 确保网络连接正常，部分视频可能受地区限制。
 
-### 3. 字幕识别不准确？
+### 4. 字幕识别不准确？
 尝试使用更大的Whisper模型（如 `small` 或 `medium`）。
 
-### 4. 翻译失败？
+### 5. 翻译失败？
 确保能访问Google翻译服务，网络环境需支持。
 
 ## 📝 注意事项

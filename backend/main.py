@@ -13,6 +13,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 import yt_dlp
 
+BASE_DIR = Path(__file__).parent.parent
+STATIC_DIR = BASE_DIR / "static"
+
 app = FastAPI()
 
 app.add_middleware(
@@ -23,7 +26,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 whisper_model = None
 translator = GoogleTranslator(source='auto', target='en')
@@ -99,7 +102,7 @@ async def transcribe_and_translate(audio_path: str, websocket: WebSocket):
 
 @app.get("/")
 async def root():
-    return FileResponse("static/index.html")
+    return FileResponse(str(STATIC_DIR / "index.html"))
 
 @app.post("/api/download")
 async def api_download(url: str):
@@ -109,7 +112,7 @@ async def api_download(url: str):
             return {"success": False, "error": "Failed to download video"}
         
         video_filename = os.path.basename(video_path)
-        static_video_path = os.path.join("static", "videos", video_filename)
+        static_video_path = str(STATIC_DIR / "videos" / video_filename)
         os.makedirs(os.path.dirname(static_video_path), exist_ok=True)
         
         os.rename(video_path, static_video_path)
