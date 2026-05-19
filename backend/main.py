@@ -86,6 +86,7 @@ async def transcribe_and_translate(audio_path: str, websocket: WebSocket):
         verbose=True
     )
     
+    translation_failed = False
     for segment in result['segments']:
         start_time = segment['start']
         end_time = segment['end']
@@ -93,8 +94,12 @@ async def transcribe_and_translate(audio_path: str, websocket: WebSocket):
         
         try:
             translated_text = translator.translate(original_text)
+            if not translated_text or translated_text == original_text:
+                translation_failed = True
+                translated_text = f"[翻译服务暂时不可用] {original_text}"
         except Exception as e:
             print(f"Translation error: {e}")
+            translation_failed = True
             translated_text = original_text
         
         subtitle_data = {
@@ -105,7 +110,13 @@ async def transcribe_and_translate(audio_path: str, websocket: WebSocket):
         }
         
         await websocket.send_json(subtitle_data)
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.05)
+    
+    if translation_failed:
+        await websocket.send_json({
+            'status': 'completed_with_warning',
+            'message': '语音识别完成，但翻译服务暂时不可用。已显示原文。'
+        })
 
 @app.get("/")
 async def root():

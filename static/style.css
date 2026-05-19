@@ -143,38 +143,44 @@ header h1 {
     width: 100%;
     border-radius: 10px;
     background: #000;
+    display: block;
 }
 
 .subtitle-overlay {
     position: absolute;
-    bottom: 60px;
+    bottom: 80px;
     left: 0;
     right: 0;
     text-align: center;
     pointer-events: none;
+    z-index: 10;
 }
 
 .subtitle-text {
     display: inline-block;
-    background: rgba(0, 0, 0, 0.8);
-    color: white;
-    padding: 8px 16px;
-    border-radius: 6px;
-    font-size: 1.1rem;
-    line-height: 1.5;
-    max-width: 90%;
+    background: rgba(0, 0, 0, 0.85);
+    color: #ffffff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    line-height: 1.6;
+    max-width: 95%;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 .subtitle-text .original {
     display: block;
-    font-size: 0.9rem;
-    opacity: 0.8;
-    margin-bottom: 4px;
+    font-size: 1rem;
+    opacity: 0.9;
+    margin-bottom: 6px;
+    color: #cccccc;
 }
 
 .subtitle-text .translated {
     display: block;
-    font-weight: 500;
+    font-weight: 600;
+    color: #ffffff;
+    font-size: 1.3rem;
 }
 
 .subtitle-controls {

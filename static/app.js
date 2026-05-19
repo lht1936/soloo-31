@@ -105,6 +105,9 @@ class SubtitleTranslator {
             } else if (data.status === 'completed') {
                 this.showStatus('处理完成！', 'success');
                 this.setLoading(false);
+            } else if (data.status === 'completed_with_warning') {
+                this.showStatus(data.message, 'info');
+                this.setLoading(false);
             } else if (data.error) {
                 this.showStatus(`错误: ${data.error}`, 'error');
                 this.setLoading(false);
