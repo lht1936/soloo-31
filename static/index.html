@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时字幕翻译服务</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎬 实时视频字幕翻译</h1>
+            <p class="subtitle">输入视频链接，自动生成英文字幕</p>
+        </header>
+
+        <div class="input-section">
+            <div class="input-group">
+                <input 
+                    type="text" 
+                    id="videoUrl" 
+                    placeholder="输入B站或其他视频链接..."
+                    class="url-input"
+                >
+                <button id="processBtn" class="btn btn-primary">
+                    <span id="btnText">开始处理</span>
+                    <span id="btnLoader" class="loader hidden"></span>
+                </button>
+            </div>
+            <div id="statusMessage" class="status-message"></div>
+        </div>
+
+        <div id="videoContainer" class="video-container hidden">
+            <div class="video-wrapper">
+                <video id="videoPlayer" controls class="video-player">
+                    您的浏览器不支持视频播放
+                </video>
+                <div id="subtitleOverlay" class="subtitle-overlay">
+                    <div id="subtitleText" class="subtitle-text"></div>
+                </div>
+            </div>
+            
+            <div class="subtitle-controls">
+                <label class="toggle-label">
+                    <input type="checkbox" id="showOriginal" checked>
+                    <span>显示原文</span>
+                </label>
+                <label class="toggle-label">
+                    <input type="checkbox" id="showTranslated" checked>
+                    <span>显示英文翻译</span>
+                </label>
+            </div>
+        </div>
+
+        <div id="subtitleList" class="subtitle-list hidden">
+            <h3>📝 字幕列表</h3>
+            <div id="subtitleItems" class="subtitle-items"></div>
+        </div>
+    </div>
+
+    <script src="static/app.js"></script>
+</body>
+</html>

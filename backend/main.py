@@ -1,0 +1,165 @@
+import asyncio
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Optional
+
+import whisper
+from deep_translator import GoogleTranslator
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+import yt_dlp
+
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+whisper_model = None
+translator = GoogleTranslator(source='auto', target='en')
+
+def get_whisper_model():
+    global whisper_model
+    if whisper_model is None:
+        whisper_model = whisper.load_model("base")
+    return whisper_model
+
+async def download_video(url: str, output_path: str) -> Optional[str]:
+    ydl_opts = {
+        'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+        'outtmpl': os.path.join(output_path, '%(title)s.%(ext)s'),
+        'noplaylist': True,
+        'quiet': False,
+        'no_warnings': False,
+    }
+    
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            filename = ydl.prepare_filename(info)
+            return filename
+    except Exception as e:
+        print(f"Error downloading video: {e}")
+        return None
+
+async def extract_audio(video_path: str, audio_path: str) -> bool:
+    try:
+        import ffmpeg
+        (
+            ffmpeg
+            .input(video_path)
+            .output(audio_path, format='wav', acodec='pcm_s16le', ar=16000, ac=1)
+            .overwrite_output()
+            .run(capture_stdout=True, capture_stderr=True)
+        )
+        return True
+    except Exception as e:
+        print(f"Error extracting audio: {e}")
+        return False
+
+async def transcribe_and_translate(audio_path: str, websocket: WebSocket):
+    model = get_whisper_model()
+    
+    result = model.transcribe(
+        audio_path,
+        word_timestamps=True,
+        verbose=True
+    )
+    
+    for segment in result['segments']:
+        start_time = segment['start']
+        end_time = segment['end']
+        original_text = segment['text'].strip()
+        
+        try:
+            translated_text = translator.translate(original_text)
+        except Exception as e:
+            print(f"Translation error: {e}")
+            translated_text = original_text
+        
+        subtitle_data = {
+            'start': start_time,
+            'end': end_time,
+            'original': original_text,
+            'translated': translated_text
+        }
+        
+        await websocket.send_json(subtitle_data)
+        await asyncio.sleep(0.1)
+
+@app.get("/")
+async def root():
+    return FileResponse("static/index.html")
+
+@app.post("/api/download")
+async def api_download(url: str):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        video_path = await download_video(url, tmpdir)
+        if not video_path:
+            return {"success": False, "error": "Failed to download video"}
+        
+        video_filename = os.path.basename(video_path)
+        static_video_path = os.path.join("static", "videos", video_filename)
+        os.makedirs(os.path.dirname(static_video_path), exist_ok=True)
+        
+        os.rename(video_path, static_video_path)
+        
+        return {
+            "success": True,
+            "video_url": f"/static/videos/{video_filename}",
+            "video_path": static_video_path
+        }
+
+@app.websocket("/ws/subtitles")
+async def websocket_subtitles(websocket: WebSocket):
+    await websocket.accept()
+    
+    try:
+        while True:
+            data = await websocket.receive_text()
+            message = json.loads(data)
+            
+            if message.get("type") == "start_processing":
+                video_path = message.get("video_path")
+                
+                if not video_path or not os.path.exists(video_path):
+                    await websocket.send_json({"error": "Video file not found"})
+                    continue
+                
+                with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp_audio:
+                    tmp_audio_path = tmp_audio.name
+                
+                try:
+                    success = await extract_audio(video_path, tmp_audio_path)
+                    if not success:
+                        await websocket.send_json({"error": "Failed to extract audio"})
+                        continue
+                    
+                    await websocket.send_json({"status": "processing_started"})
+                    await transcribe_and_translate(tmp_audio_path, websocket)
+                    await websocket.send_json({"status": "completed"})
+                    
+                finally:
+                    if os.path.exists(tmp_audio_path):
+                        os.unlink(tmp_audio_path)
+    
+    except WebSocketDisconnect:
+        print("Client disconnected")
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+    finally:
+        await websocket.close()
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
