@@ -44,6 +44,13 @@ async def download_video(url: str, output_path: str) -> Optional[str]:
         'noplaylist': True,
         'quiet': False,
         'no_warnings': False,
+        'extractor_args': {
+            'bilibili': {
+                'formats': ['flv', 'mp4']
+            }
+        },
+        'cookiefile': None,
+        'user_agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     }
     
     try:
@@ -106,21 +113,31 @@ async def root():
 
 @app.post("/api/download")
 async def api_download(url: str):
-    with tempfile.TemporaryDirectory() as tmpdir:
-        video_path = await download_video(url, tmpdir)
-        if not video_path:
-            return {"success": False, "error": "Failed to download video"}
-        
-        video_filename = os.path.basename(video_path)
-        static_video_path = str(STATIC_DIR / "videos" / video_filename)
-        os.makedirs(os.path.dirname(static_video_path), exist_ok=True)
-        
-        os.rename(video_path, static_video_path)
-        
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            video_path = await download_video(url, tmpdir)
+            if not video_path:
+                return {
+                    "success": False, 
+                    "error": "视频下载失败，请检查：\n1. 视频链接是否有效\n2. 视频是否需要登录才能查看\n3. 网络连接是否正常"
+                }
+            
+            video_filename = os.path.basename(video_path)
+            static_video_path = str(STATIC_DIR / "videos" / video_filename)
+            os.makedirs(os.path.dirname(static_video_path), exist_ok=True)
+            
+            os.rename(video_path, static_video_path)
+            
+            return {
+                "success": True,
+                "video_url": f"/static/videos/{video_filename}",
+                "video_path": static_video_path
+            }
+    except Exception as e:
+        print(f"API download error: {e}")
         return {
-            "success": True,
-            "video_url": f"/static/videos/{video_filename}",
-            "video_path": static_video_path
+            "success": False,
+            "error": f"下载出错: {str(e)}"
         }
 
 @app.websocket("/ws/subtitles")
